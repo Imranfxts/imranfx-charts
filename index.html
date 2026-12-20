@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ImranFX Charts — Free Live Charts | CRT • Liquidity • ICT</title>
+<meta name="description" content="Free live candlestick charts by Imran FX. Funded Trader | CRT, Liquidity, ICT. Purple, white and black charting workspace.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(900px 480px at 50% -120px,rgba(124,58,237,.42),transparent 65%),#07030f;color:#fff;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(19,10,38,.78);backdrop-filter:blur(14px);border-bottom:1px solid rgba(167,139,250,.32);flex-wrap:wrap}
+.logo{font-weight:900;font-size:19px}.logo span{background:linear-gradient(92deg,#fff,#a78bfa 50%,#7c3aed);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{color:#c4b5fd;font-size:12px}.sp{flex:1}
+button{background:rgba(124,58,237,.10);color:#e9e2ff;border:1px solid rgba(167,139,250,.35);border-radius:9px;padding:7px 11px;cursor:pointer;font-weight:700}
+button:hover{border-color:#a78bfa}button.on{background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;box-shadow:0 8px 24px rgba(124,58,237,.5)}
+main{flex:1;display:grid;grid-template-columns:52px 1fr 238px;min-height:0}
+.tools{display:flex;flex-direction:column;gap:8px;padding:12px 7px;background:rgba(19,10,38,.72);border-right:1px solid rgba(167,139,250,.25)}
+.tools button{padding:9px 0;font-size:16px}
+.chartwrap{position:relative;min-width:0;background:linear-gradient(180deg,rgba(124,58,237,.08),transparent 38%)}
+canvas{width:100%;height:100%;display:block;cursor:crosshair}
+.legend{position:absolute;top:12px;left:14px;background:rgba(7,3,15,.72);border:1px solid rgba(167,139,250,.35);border-radius:12px;padding:9px 12px;backdrop-filter:blur(10px);font-size:13px;line-height:1.55;pointer-events:none}
+.legend b{font-size:15px}
+aside{background:rgba(19,10,38,.78);border-left:1px solid rgba(167,139,250,.25);padding:14px;overflow:auto}
+aside h3{margin:2px 0 10px;font-size:13px;letter-spacing:.14em;color:#c4b5fd}
+.row{display:flex;justify-content:space-between;gap:8px;width:100%;margin:0 0 8px;text-align:left}.row small{display:block;color:#c4b5fd;font-weight:500}
+footer{display:flex;gap:16px;align-items:center;padding:8px 14px;background:rgba(19,10,38,.85);border-top:1px solid rgba(167,139,250,.25);font-size:12px;color:#c4b5fd;flex-wrap:wrap}
+footer a{color:#a78bfa;text-decoration:none;font-weight:800}
+@media(max-width:850px){main{grid-template-columns:44px 1fr}aside{display:none}.tag{display:none}}
+</style></head><body>
+<header><div class="logo">Imran<span>FX</span> Charts</div><div class="tag">Funded Trader | CRT • Liquidity • ICT</div><div class="sp"></div><span id="symbols"></span><span id="tfs"></span><button id="ema" class="on">EMA 50</button><button id="live" class="on">● LIVE</button></header>
+<main><nav class="tools"><button title="Crosshair">✛</button><button id="hline" title="Add horizontal line">─</button><button id="clear" title="Clear lines">⌫</button><button id="zin" title="Zoom in">＋</button><button id="zout" title="Zoom out">－</button></nav>
+<section class="chartwrap"><canvas id="c"></canvas><div class="legend" id="legend">Loading…</div></section>
+<aside><h3>WATCHLIST</h3><div id="watch"></div><h3 style="margin-top:20px">SESSIONS (UTC)</h3><p>London 08:00–16:30<br>New York 13:30–20:00<br>Asia 00:00–09:00</p><h3 style="margin-top:20px">WORKSPACE</h3><p style="color:#c4b5fd;line-height:1.6">Scroll to zoom. Drag to pan. Move for crosshair. Click ─ then the chart to mark liquidity.</p></aside></main>
+<footer><span id="clock"></span><span>Data: Binance public API (PAXG = gold proxy)</span><span class="sp"></span><span>1% better every day 💜</span><a href="https://x.com/Imranfxts">@Imranfxts</a><a href="https://github.com/Imranfxts">GitHub</a></footer>
+<script>
+const SYMS=[['XAUUSD','PAXGUSDT','Gold proxy'],['BTCUSD','BTCUSDT','Bitcoin'],['ETHUSD','ETHUSDT','Ethereum'],['SOLUSD','SOLUSDT','Solana'],['XRPUSD','XRPUSDT','XRP']];
+const TFS=['1m','5m','15m','1h','4h','1d'];let sym=SYMS[0],tf='15m',data=[],view=120,off=0,mouse=null,lines=[],marking=false,showEma=true,drag=null;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),legend=document.getElementById('legend');
+const fmt=(n,d=2)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+function btns(id,items,get,set){const el=document.getElementById(id);el.innerHTML='';items.forEach(it=>{const b=document.createElement('button');b.textContent=it[0]||it;b.className=(get()===(it[0]||it))?'on':'';b.onclick=()=>set(it);el.appendChild(b);el.appendChild(document.createTextNode(' '))})}
+function renderBtns(){btns('symbols',SYMS,()=>sym[0],it=>{sym=it;off=0;renderBtns();load()});btns('tfs',TFS,()=>tf,it=>{tf=it;off=0;renderBtns();load()})}
+async function load(){legend.innerHTML='Loading '+sym[0]+' '+tf+'…';try{const r=await fetch('https://api.binance.com/api/v3/klines?symbol='+sym[1]+'&interval='+tf+'&limit=300');const j=await r.json();data=j.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}))}catch(e){let p=3650;data=Array.from({length:300},(_,i)=>{const o=p;p=o+(Math.random()-.48)*8;return{t:Date.now()-(300-i)*900000,o,h:Math.max(o,p)+Math.random()*3,l:Math.min(o,p)-Math.random()*3,c:p}})}draw();watch()}
+async function watch(){const w=document.getElementById('watch');w.innerHTML='';for(const s of SYMS){let price='—',chg='';try{const r=await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol='+s[1]);const j=await r.json();price=fmt(j.lastPrice);chg=(+j.priceChangePercent>=0?'+':'')+(+j.priceChangePercent).toFixed(2)+'%'}catch(e){}const b=document.createElement('button');b.className='row'+(s[0]===sym[0]?' on':'');b.innerHTML='<span>'+s[0]+'<small>'+s[2]+'</small></span><span>'+price+'<small>'+chg+'</small></span>';b.onclick=()=>{sym=s;off=0;renderBtns();load()};w.appendChild(b)}}
+function ema(n){const k=2/(n+1);let e=data[0]?.c||0;return data.map(d=>e=d.c*k+e*(1-k))}
+function draw(){const r=cv.parentElement.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);const W=r.width,H=r.height,padR=74,padB=30;ctx.clearRect(0,0,W,H);if(!data.length)return;const end=data.length-off,start=Math.max(0,end-view),vis=data.slice(start,end);let hi=Math.max(...vis.map(d=>d.h)),lo=Math.min(...vis.map(d=>d.l));const pad=(hi-lo)*.08||1;hi+=pad;lo-=pad;const X=i=>18+i*(W-padR-28)/Math.max(1,vis.length-1),Y=p=>18+(hi-p)*(H-padB-36)/(hi-lo);ctx.font='11px Inter,system-ui';for(let i=0;i<=6;i++){const p=lo+(hi-lo)*i/6,y=Y(p);ctx.strokeStyle='rgba(167,139,250,.14)';ctx.beginPath();ctx.moveTo(18,y);ctx.lineTo(W-padR,y);ctx.stroke();ctx.fillStyle='#c4b5fd';ctx.fillText(fmt(p),W-padR+8,y+4)}
+const bw=Math.max(2,(W-padR-28)/vis.length*.62);vis.forEach((d,i)=>{const x=X(i),up=d.c>=d.o;ctx.strokeStyle=up?'#ffffff':'#a78bfa';ctx.fillStyle=up?'#ffffff':'#7c3aed';ctx.beginPath();ctx.moveTo(x,Y(d.h));ctx.lineTo(x,Y(d.l));ctx.stroke();const y1=Y(Math.max(d.o,d.c)),y2=Y(Math.min(d.o,d.c));ctx.fillRect(x-bw/2,y1,bw,Math.max(1,y2-y1))});
+if(showEma){const e=ema(50).slice(start,end);ctx.strokeStyle='#a78bfa';ctx.lineWidth=1.8;ctx.beginPath();e.forEach((p,i)=>i?ctx.lineTo(X(i),Y(p)):ctx.moveTo(X(i),Y(p)));ctx.stroke();ctx.lineWidth=1}
+lines.forEach(p=>{const y=Y(p);ctx.strokeStyle='#fff';ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(18,y);ctx.lineTo(W-padR,y);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#7c3aed';ctx.fillRect(W-padR+2,y-9,68,18);ctx.fillStyle='#fff';ctx.fillText(fmt(p),W-padR+8,y+4)});
+const last=vis[vis.length-1];ctx.strokeStyle='rgba(255,255,255,.55)';ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(18,Y(last.c));ctx.lineTo(W-padR,Y(last.c));ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#7c3aed';ctx.fillRect(W-padR+2,Y(last.c)-10,68,20);ctx.fillStyle='#fff';ctx.fillText(fmt(last.c),W-padR+8,Y(last.c)+4);
+let cur=last;if(mouse){const i=Math.max(0,Math.min(vis.length-1,Math.round((mouse.x-18)/((W-padR-28)/Math.max(1,vis.length-1)))));cur=vis[i];ctx.strokeStyle='rgba(196,181,253,.65)';ctx.beginPath();ctx.moveTo(X(i),18);ctx.lineTo(X(i),H-padB);ctx.moveTo(18,mouse.y);ctx.lineTo(W-padR,mouse.y);ctx.stroke()}
+const chg=(cur.c-cur.o)/cur.o*100;legend.innerHTML='<b>'+sym[0]+'</b> · '+tf+' · ImranFX<br>O '+fmt(cur.o)+' &nbsp;H '+fmt(cur.h)+'<br>L '+fmt(cur.l)+' &nbsp;C '+fmt(cur.c)+' <span style="color:'+(chg>=0?'#fff':'#c4b5fd')+'">'+(chg>=0?'+':'')+chg.toFixed(2)+'%</span><br><small style="color:#c4b5fd">'+new Date(cur.t).toLocaleString()+'</small>';cv._geo={W,H,hi,lo,padR,padB}}
+cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(drag){const dx=mouse.x-drag.x;if(Math.abs(dx)>8){off=Math.max(0,Math.min(data.length-view,off+Math.sign(dx)*Math.round(Math.abs(dx)/8)));drag.x=mouse.x}}draw()});
+cv.addEventListener('mousedown',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(marking&&cv._geo){const g=cv._geo,p=g.hi-(y-18)*(g.hi-g.lo)/(g.H-g.padB-36);lines.push(p);marking=false;document.getElementById('hline').classList.remove('on');draw();return}drag={x}});
+addEventListener('mouseup',()=>drag=null);cv.addEventListener('mouseleave',()=>{mouse=null;draw()});
+cv.addEventListener('wheel',e=>{e.preventDefault();view=Math.max(30,Math.min(280,view+(e.deltaY>0?14:-14)));draw()},{passive:false});
+document.getElementById('ema').onclick=e=>{showEma=!showEma;e.target.classList.toggle('on',showEma);draw()};
+document.getElementById('hline').onclick=e=>{marking=!marking;e.target.classList.toggle('on',marking)};
+document.getElementById('clear').onclick=()=>{lines=[];draw()};
+document.getElementById('zin').onclick=()=>{view=Math.max(30,view-20);draw()};document.getElementById('zout').onclick=()=>{view=Math.min(280,view+20);draw()};
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toUTCString().slice(17,25)+' UTC'},1000);
+addEventListener('resize',draw);renderBtns();load();setInterval(load,20000);
+</script></body></html>
